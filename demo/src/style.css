@@ -446,3 +446,8 @@ table.data tbody tr:hover {
     transition: none !important;
   }
 }
+
+/* Long SQL, plans and JSON must scroll inside their box, never widen the page. */
+pre { overflow-x: auto; max-width: 100%; margin: 0.5rem 0; }
+li, td, summary { overflow-wrap: anywhere; }
+.card, .grid > *, details { min-width: 0; max-width: 100%; }
