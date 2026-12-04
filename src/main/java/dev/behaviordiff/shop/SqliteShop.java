@@ -51,7 +51,8 @@ public abstract class SqliteShop implements ShopBuild {
   @Override
   public final Observation run(Journey journey) {
     try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-      exec(connection, loadSeed());
+      exec(connection, loadMigrations());
+      exec(connection, loadSeed(journey.seed()));
       List<StepObservation> steps = new ArrayList<>();
       DeterministicIds ids = new DeterministicIds(id);
       for (Journey.Action action : journey.actions()) {
@@ -119,11 +120,7 @@ public abstract class SqliteShop implements ShopBuild {
       if (updated != 1) {
         throw new ContractException(
             ErrorCategory.INCOMPLETE_EVIDENCE,
-            "order '"
-                + orderId
-                + "' is not in seed "
-                + dev.behaviordiff.contract.JourneyValidator.SEED
-                + ". No coverage is claimed.");
+            "order '" + orderId + "' is not in the journey seed. No coverage is claimed.");
       }
     }
   }
@@ -181,10 +178,53 @@ public abstract class SqliteShop implements ShopBuild {
     }
   }
 
-  private static String loadSeed() throws IOException {
-    try (var in = SqliteShop.class.getResourceAsStream("/seed/seed-cancel-o1.sql")) {
+  /** Opens a fresh in-memory database with the schema, optionally the indexes, and a seed. */
+  public static Connection openSeeded(String seed, boolean withIndexes) {
+    try {
+      Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:");
+      exec(connection, resource("/db/V1__schema.sql"));
+      if (withIndexes) {
+        exec(connection, resource("/db/V2__indexes.sql"));
+      }
+      exec(connection, loadSeed(seed));
+      return connection;
+    } catch (SQLException | IOException ex) {
+      throw new ContractException(
+          ErrorCategory.INCOMPLETE_EVIDENCE, "cannot open seed '" + seed + "': " + ex, ex);
+    }
+  }
+
+  /** Order ids of a seed in primary-key order. */
+  public static List<String> seedOrderIds(String seed) {
+    try (Connection connection = openSeeded(seed, true);
+        Statement statement = connection.createStatement();
+        ResultSet rs = statement.executeQuery("SELECT order_id FROM orders ORDER BY order_id")) {
+      List<String> ids = new ArrayList<>();
+      while (rs.next()) {
+        ids.add(rs.getString(1));
+      }
+      return ids;
+    } catch (SQLException ex) {
+      throw new ContractException(
+          ErrorCategory.INCOMPLETE_EVIDENCE, "cannot read seed '" + seed + "': " + ex, ex);
+    }
+  }
+
+  private static String loadMigrations() throws IOException {
+    return resource("/db/V1__schema.sql") + "\n" + resource("/db/V2__indexes.sql");
+  }
+
+  private static String loadSeed(String seed) throws IOException {
+    if (!dev.behaviordiff.contract.JourneyValidator.SEEDS.contains(seed)) {
+      throw new IOException("unknown seed " + seed);
+    }
+    return resource("/seed/" + seed + ".sql");
+  }
+
+  private static String resource(String path) throws IOException {
+    try (var in = SqliteShop.class.getResourceAsStream(path)) {
       if (in == null) {
-        throw new IOException("classpath seed /seed/seed-cancel-o1.sql is missing");
+        throw new IOException("classpath resource " + path + " is missing");
       }
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }

@@ -5,3 +5,9 @@ out/
 .idea/
 *.iml
 .DS_Store
+data/raw/
+demo/node_modules/
+demo/dist/
+demo/public/data/
+demo/test-results/
+demo/playwright-report/

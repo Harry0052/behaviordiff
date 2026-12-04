@@ -22,11 +22,13 @@ public final class JourneyValidator {
   public static final int MAX_STRING = 256;
   public static final String SCHEMA_VERSION = "1";
   public static final String SEED = "seed-cancel-o1";
+  public static final String REAL_SEED = "online-retail";
+  public static final java.util.Set<String> SEEDS = java.util.Set.of(SEED, REAL_SEED);
   public static final String CLOCK = "2026-01-15T12:00:00Z";
   public static final Set<String> ACTIONS = Set.of("cancel_order");
 
   private static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9-]{0,63}$");
-  private static final Pattern ORDER_ID = Pattern.compile("^O-[0-9]{1,6}$");
+  private static final Pattern ORDER_ID = Pattern.compile("^(O-[0-9]{1,6}|[0-9]{6})$");
   private static final Set<String> ROOT_FIELDS =
       Set.of("schemaVersion", "name", "seed", "clock", "actions");
   private static final Set<String> ACTION_FIELDS = Set.of("id", "name", "input");
@@ -69,10 +71,16 @@ public final class JourneyValidator {
     }
     String name = identifier(text(root, "name", "$"), "$.name");
     String seed = text(root, "seed", "$");
-    if (!SEED.equals(seed)) {
+    if (!SEEDS.contains(seed)) {
       throw new ContractException(
           ErrorCategory.UNKNOWN_SEED,
-          "seed '" + seed + "' is not available. Use seed \"" + SEED + "\".");
+          "seed '"
+              + seed
+              + "' is not available. Use seed \""
+              + SEED
+              + "\" or \""
+              + REAL_SEED
+              + "\".");
     }
     String clock = text(root, "clock", "$");
     if (!CLOCK.equals(clock)) {
@@ -137,7 +145,10 @@ public final class JourneyValidator {
     if (!ORDER_ID.matcher(orderId).matches()) {
       throw new ContractException(
           ErrorCategory.MALFORMED_INPUT,
-          at + ".input.orderId '" + orderId + "' must match O-<digits>, for example O-1.");
+          at
+              + ".input.orderId '"
+              + orderId
+              + "' must match O-<digits> (for example O-1) or a six-digit invoice number.");
     }
     Map<String, String> input = new LinkedHashMap<>();
     input.put("orderId", orderId);
