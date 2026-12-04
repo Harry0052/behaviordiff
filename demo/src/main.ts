@@ -114,8 +114,8 @@ async function main(): Promise<void> {
                 h(
                   'tr',
                   {},
-                  h('td', {}, c.table),
-                  h('td', { class: 'mono' }, c.key),
+                  h('td', { class: 'nowrap' }, c.table),
+                  h('td', { class: 'mono nowrap' }, c.key),
                   h('td', {}, c.changedFields.join(', ')),
                   h('td', { class: 'mono' }, `${c.leftOp}: ${show(c.leftBefore)} → ${show(c.leftAfter)}`),
                   h('td', { class: 'mono' }, `${c.rightOp}: ${show(c.rightBefore)} → ${show(c.rightAfter)}`),

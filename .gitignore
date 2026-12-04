@@ -11,3 +11,6 @@ demo/dist/
 demo/public/data/
 demo/test-results/
 demo/playwright-report/
+
+# Local run of the release workflow steps
+release-artifacts/
