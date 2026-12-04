@@ -84,3 +84,20 @@ No project source is native code. sqlite-jdbc ships its own prebuilt libraries. 
 ## Residual limitations
 
 Coverage is the one observed journey and the two configured tables and sinks. The tool does not load an arbitrary application jar, and it does not talk to Postgres, Docker, or a live HTTP service. A difference outside `orders`, `reservations`, `shipping`, and `email` is outside the claim, and the report says so.
+
+## Real-data suite (0.2.0)
+
+Recorded 2026-12-04 in the Linux container used for this release. Ground truth here is the dataset itself and
+hand-defined expectations, not a statistical model, so no simulation is shipped.
+
+| Check | Result |
+| --- | --- |
+| Seed derived from UCI Online Retail (CC BY 4.0), workbook SHA-256 `43465a06...676d`, 541,909 rows read | 40 orders, 134 reservations; rule and checksums in `data/manifest/online-retail-seed.json` |
+| `behaviordiff suite`: 6 mutation cases x 40 real orders | 240 of 240 detected |
+| Identical-build control x 40 orders | 0 of 40 with changes |
+| Observed surfaces | tables `orders`, `reservations`; sinks `shipping`, `email`; action `cancel_order` |
+| Window-function query totals vs totals parsed from the seed file | equal (`SeedAnalyticsTest`) |
+| 1 thread vs 8 threads, repeated | byte-identical canonical JSON (`SuiteTest`) |
+| `./gradlew check` | 35 tests passed, 0 failed; JaCoCo line coverage 86.4% |
+
+Mutations are injected by the checked-in builds (for example destination `dock-b`); only the orders are real data.

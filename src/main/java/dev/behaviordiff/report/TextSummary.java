@@ -11,7 +11,7 @@ public final class TextSummary {
   public static String format(Report report, String fixturePath) {
     Map<String, Object> body = report.toMap();
     StringBuilder out = new StringBuilder();
-    out.append("BehaviorDiff 0.1.0\n");
+    out.append("BehaviorDiff 0.2.0\n");
     if (fixturePath != null) {
       out.append("fixture: ").append(fixturePath).append('\n');
     }

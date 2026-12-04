@@ -1,4 +1,4 @@
-BehaviorDiff 0.1.0
+BehaviorDiff 0.2.0
 fixture: fixtures/journeys/cancel-o1.valid.json
 status: changes
 journey: cancel-o1

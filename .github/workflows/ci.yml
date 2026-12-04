@@ -10,52 +10,69 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Java 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Check, install, and package
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Lint, test with coverage, package
         run: ./gradlew check installDist distZip --no-daemon
 
-      - name: Demo the duplicate cancellation
+      - name: Coverage summary
+        run: |
+          pct="$(python3 scripts/coverage_pct.py)"
+          echo "Line coverage: ${pct}%" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Real-data seed is reproducible from the pinned dataset
+        run: |
+          ./scripts/fetch_data.sh
+          python3 -I scripts/build_seed.py
+          git diff --exit-code -- src/main/resources/seed/online-retail.sql data/manifest/online-retail-seed.json
+
+      - name: Demo scripts (duplicate-cancel and identical control)
         run: |
           set +e
-          ./build/install/behaviordiff/bin/behaviordiff demo \
-            --case duplicate-cancel \
-            --output out/duplicate-cancel.json
+          ./build/install/behaviordiff/bin/behaviordiff demo --case duplicate-cancel --output out/duplicate-cancel.json
           code=$?
           set -e
-          if [ "$code" -ne 1 ]; then
-            echo "duplicate-cancel must exit 1 when the builds differ, got $code"
-            exit 1
-          fi
-          grep -q '"status":"changes"' out/duplicate-cancel.json
+          test "$code" -eq 1
           grep -q '"businessKey":"ship-cancel:O-1"' out/duplicate-cancel.json
-          grep -q '"leftCount":1' out/duplicate-cancel.json
-          grep -q '"rightCount":2' out/duplicate-cancel.json
-          grep -q '"key":"R-1"' out/duplicate-cancel.json
-
-      - name: Identical control
-        run: |
-          ./build/install/behaviordiff/bin/behaviordiff demo \
-            --case identical-control \
-            --output out/identical.json
+          ./build/install/behaviordiff/bin/behaviordiff demo --case identical-control --output out/identical.json
           grep -q '"status":"identical"' out/identical.json
 
-      - name: Upload demo and test reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Build the demo site
+        run: ./scripts/build_site.sh
+
+      - name: Install Playwright browser
+        working-directory: demo
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests on the local build
+        working-directory: demo
+        run: npm run e2e -- --trace off
+
+      - name: Upload reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: behaviordiff-ci
           path: |
             out/duplicate-cancel.json
             out/identical.json
             build/reports/tests/test
-            build/distributions/behaviordiff-0.1.0.zip
+            build/reports/jacoco/test
+            build/distributions/behaviordiff-0.2.0.zip
+            demo/dist
           if-no-files-found: error

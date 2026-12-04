@@ -5,7 +5,7 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "behaviordiff",
     mixinStandardHelpOptions = true,
-    version = "behaviordiff 0.1.0",
+    version = "behaviordiff 0.2.0",
     description = "Compare database writes and in-process effects of two local demo-shop builds.",
     exitCodeOnInvalidInput = 3,
     exitCodeOnExecutionException = 2,
